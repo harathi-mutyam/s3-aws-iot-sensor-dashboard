@@ -13,9 +13,17 @@ Remember, we will create two separate S3 buckets:
 
  Setting	- Value
     Bucket type	- General purpose
+    
     AWS Region	- Europe (Frankfurt) eu-central-1
+    
     Bucket name	- harathi-iot-dashboard-front-2122026-1059 
+    
     Object Ownership -	ACLs disabled
+    
     Block Public Access- 	Keep all four options enabled
+    
     Bucket Versioning	- Disable for now
+    
     Default encryption	- Server-side encryption with Amazon S3 managed keys (SSE-S3)
+
+    
