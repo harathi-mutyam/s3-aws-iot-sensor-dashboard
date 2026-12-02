@@ -1,0 +1,119 @@
+name: Deploy React Frontend and Lambda Backend
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - '**/*.md'
+
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+
+  deploy:
+
+    name: Build and Deploy AWS Application
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # STEP 1: DOWNLOAD SOURCE CODE
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+
+      # STEP 2: INSTALL NODE.JS IN GITHUB CLOUD RUNNER
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+
+        with:
+          node-version: "22"
+
+
+      # STEP 3: INSTALL FRONTEND DEPENDENCIES
+
+      - name: Install Frontend Dependencies
+        working-directory: frontend
+
+        run: npm install
+
+
+      # STEP 4: BUILD REACT APPLICATION
+
+      - name: Build React Frontend
+        working-directory: frontend
+
+        env:
+          VITE_API_URL: ${{ vars.VITE_API_URL }}
+
+        run: npm run build
+
+
+      # STEP 5: INSTALL BACKEND DEPENDENCIES
+
+      - name: Install Backend Dependencies
+        working-directory: backend
+
+        run: npm install
+
+
+      # STEP 6: PACKAGE LAMBDA
+
+      - name: Package Lambda
+        run: |
+          cd backend
+          zip -r ../backend.zip .
+
+
+      # STEP 7: CONNECT GITHUB TO AWS USING OIDC
+
+      - name: Configure AWS Credentials
+        uses: aws-actions/configure-aws-credentials@v4
+
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+
+      # STEP 8: DEPLOY REACT FILES TO S3
+
+      - name: Upload Frontend to S3
+        run: |
+          aws s3 sync frontend/dist/ \
+            s3://${{ vars.S3_BUCKET }}/ \
+            --delete
+
+
+      # STEP 9: DEPLOY NODE.JS BACKEND TO LAMBDA
+
+      - name: Deploy Lambda
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --zip-file fileb://backend.zip
+
+
+      # STEP 10: WAIT FOR LAMBDA UPDATE
+
+      - name: Wait for Lambda
+        run: |
+          aws lambda wait function-updated \
+            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+
+
+      # STEP 11: REFRESH CLOUDFRONT CACHE
+
+      - name: CloudFront Invalidation
+        run: |
+          aws cloudfront create-invalidation \
+            --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
+            --paths "/*"
