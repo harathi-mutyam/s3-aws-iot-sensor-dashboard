@@ -8,8 +8,9 @@ s3-aws-iot-sensor-dashboard
 First, we need an S3 bucket to store our users' information in a file called users.json.
 
 Remember, we will create two separate S3 buckets:
-  1. Data bucket: Stores user information (users.json).
-  2. Frontend bucket: Stores the React website.
+  1. Data bucket: Stores user information (users.json). - harathi-iot-dashboard-usersdata-2122026-1059
+  2. Frontend bucket: Stores the React website. - harathi-iot-dashboard-front-2122026-1059
+
 
  Setting	- Value
     Bucket type	- General purpose
