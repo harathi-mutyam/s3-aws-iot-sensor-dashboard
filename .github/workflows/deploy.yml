@@ -1,4 +1,5 @@
-name: Deploy React Frontend and Lambda Backend
+
+name: Deploy User Management Application
 
 on:
   push:
@@ -6,8 +7,7 @@ on:
       - main
     paths-ignore:
       - 'README.md'
-      - '**/*.md'
-
+      - '**/*.md' 
   workflow_dispatch:
 
 permissions:
@@ -15,104 +15,60 @@ permissions:
   contents: read
 
 jobs:
-
   deploy:
-
-    name: Build and Deploy AWS Application
-
+    name: Build and Deploy to AWS
     runs-on: ubuntu-latest
 
     steps:
-
-      # STEP 1: DOWNLOAD SOURCE CODE
-
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-
-      # STEP 2: INSTALL NODE.JS IN GITHUB CLOUD RUNNER
-
-      - name: Setup Node.js
+      - name: Set Up Node.js
         uses: actions/setup-node@v4
-
         with:
           node-version: "22"
 
-
-      # STEP 3: INSTALL FRONTEND DEPENDENCIES
-
-      - name: Install Frontend Dependencies
-        working-directory: frontend
-
-        run: npm install
-
-
-      # STEP 4: BUILD REACT APPLICATION
-
       - name: Build React Frontend
         working-directory: frontend
-
         env:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
-
-        run: npm run build
-
-
-      # STEP 5: INSTALL BACKEND DEPENDENCIES
+        run: |
+          npm install
+          npm run build
 
       - name: Install Backend Dependencies
         working-directory: backend
+        run: npm install --omit=dev
 
-        run: npm install
-
-
-      # STEP 6: PACKAGE LAMBDA
-
-      - name: Package Lambda
+      - name: Package Lambda Backend
         run: |
           cd backend
-          zip -r ../backend.zip .
-
-
-      # STEP 7: CONNECT GITHUB TO AWS USING OIDC
+          zip -r ../backend.zip index.mjs package.json node_modules
 
       - name: Configure AWS Credentials
         uses: aws-actions/configure-aws-credentials@v4
-
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: ${{ vars.AWS_REGION }}
 
-
-      # STEP 8: DEPLOY REACT FILES TO S3
-
-      - name: Upload Frontend to S3
+      - name: Deploy Frontend to S3
         run: |
           aws s3 sync frontend/dist/ \
             s3://${{ vars.S3_BUCKET }}/ \
             --delete
 
-
-      # STEP 9: DEPLOY NODE.JS BACKEND TO LAMBDA
-
-      - name: Deploy Lambda
+      - name: Deploy Backend to Lambda
         run: |
           aws lambda update-function-code \
             --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
             --zip-file fileb://backend.zip
 
-
-      # STEP 10: WAIT FOR LAMBDA UPDATE
-
-      - name: Wait for Lambda
+      - name: Wait for Lambda Update
         run: |
           aws lambda wait function-updated \
             --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
 
-
-      # STEP 11: REFRESH CLOUDFRONT CACHE
-
-      - name: CloudFront Invalidation
+      - name: Invalidate CloudFront Cache
         run: |
           aws cloudfront create-invalidation \
             --distribution-id "${{ vars.CLOUDFRONT_DISTRIBUTION_ID }}" \
