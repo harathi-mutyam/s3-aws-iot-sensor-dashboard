@@ -1,0 +1,9 @@
+{
+  "name": "s3-iot-dashboard-backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0"
+  }
+}
