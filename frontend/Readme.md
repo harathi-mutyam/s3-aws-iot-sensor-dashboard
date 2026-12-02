@@ -14,3 +14,11 @@ It connects three things:
   - App.jsx – our actual website.
   - App.css – the website design.
   - React – displays the application in the browser.
+
+## src/App.jsx
+With this file we will implement only:
+  1. Add User
+  2. View Users
+  3. Edit User
+  4. Delete User
+  5. Save user information in the second S3 bucket.
