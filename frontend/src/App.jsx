@@ -1,440 +1,254 @@
+
 import { useEffect, useState } from "react";
 
 const API_URL = import.meta.env.VITE_API_URL;
 
 function App() {
+  const [users, setUsers] = useState([]);
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    role: "User"
+  });
+  const [editingId, setEditingId] = useState(null);
+  const [message, setMessage] = useState("Loading users...");
+  const [loading, setLoading] = useState(false);
 
-    const [users, setUsers] = useState([]);
+  async function loadUsers() {
+    try {
+      if (!API_URL) {
+        setMessage("API is not configured yet. We will configure it in AWS later.");
+        return;
+      }
 
-    const [name, setName] = useState("");
-    const [email, setEmail] = useState("");
-    const [role, setRole] = useState("User");
+      const response = await fetch(`${API_URL}/users`);
 
-    const [editingId, setEditingId] = useState(null);
+      if (!response.ok) {
+        throw new Error("Could not retrieve users");
+      }
 
-    const [loading, setLoading] = useState(false);
-    const [saving, setSaving] = useState(false);
+      const data = await response.json();
+      setUsers(data);
+      setMessage("");
+    } catch (error) {
+      setMessage(error.message);
+    }
+  }
 
-    const [message, setMessage] = useState("");
-    const [error, setError] = useState("");
+  useEffect(() => {
+    loadUsers();
+  }, []);
 
-    // READ USERS FROM BACKEND
-    async function loadUsers() {
+  function handleChange(event) {
+    setForm({
+      ...form,
+      [event.target.name]: event.target.value
+    });
+  }
 
-        if (!API_URL) {
-            setError("API URL is not configured.");
-            return;
-        }
+  async function handleSubmit(event) {
+    event.preventDefault();
 
-        try {
-
-            setLoading(true);
-            setError("");
-
-            const response = await fetch(
-                `${API_URL}/users`
-            );
-
-            if (!response.ok) {
-                throw new Error("Unable to load users.");
-            }
-
-            const data = await response.json();
-
-            setUsers(data);
-
-        } catch (err) {
-
-            setError(err.message);
-
-        } finally {
-
-            setLoading(false);
-
-        }
+    if (!API_URL) {
+      setMessage("API is not configured yet. We will configure it later.");
+      return;
     }
 
-    useEffect(() => {
+    try {
+      setLoading(true);
 
-        loadUsers();
+      const url = editingId
+        ? `${API_URL}/users/${editingId}`
+        : `${API_URL}/users`;
 
-    }, []);
+      const response = await fetch(url, {
+        method: editingId ? "PUT" : "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(form)
+      });
 
-    // CREATE OR UPDATE USER
-    async function saveUser(event) {
+      if (!response.ok) {
+        throw new Error("Unable to save user");
+      }
 
-        event.preventDefault();
+      setForm({ name: "", email: "", role: "User" });
+      setEditingId(null);
+      setMessage(editingId ? "User updated successfully." : "User added successfully.");
 
-        setMessage("");
-        setError("");
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.message);
+    } finally {
+      setLoading(false);
+    }
+  }
 
-        if (!name.trim() || !email.trim()) {
+  function editUser(user) {
+    setForm({
+      name: user.name,
+      email: user.email,
+      role: user.role
+    });
 
-            setError("Name and email are required.");
-            return;
+    setEditingId(user.id);
+    setMessage("Editing selected user.");
+  }
 
-        }
-
-        const userData = {
-            name: name.trim(),
-            email: email.trim(),
-            role
-        };
-
-        const url = editingId
-            ? `${API_URL}/users/${editingId}`
-            : `${API_URL}/users`;
-
-        const method = editingId
-            ? "PUT"
-            : "POST";
-
-        try {
-
-            setSaving(true);
-
-            const response = await fetch(url, {
-
-                method,
-
-                headers: {
-                    "Content-Type": "application/json"
-                },
-
-                body: JSON.stringify(userData)
-
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-
-                throw new Error(
-                    result.message || "Unable to save user."
-                );
-
-            }
-
-            setName("");
-            setEmail("");
-            setRole("User");
-            setEditingId(null);
-
-            setMessage(
-                editingId
-                    ? "User updated successfully."
-                    : "User created successfully."
-            );
-
-            await loadUsers();
-
-        } catch (err) {
-
-            setError(err.message);
-
-        } finally {
-
-            setSaving(false);
-
-        }
+  async function deleteUser(id) {
+    if (!window.confirm("Are you sure you want to delete this user?")) {
+      return;
     }
 
-    // EDIT USER
-    function editUser(user) {
+    try {
+      const response = await fetch(`${API_URL}/users/${id}`, {
+        method: "DELETE"
+      });
 
-        setEditingId(user.id);
+      if (!response.ok) {
+        throw new Error("Unable to delete user");
+      }
 
-        setName(user.name);
-        setEmail(user.email);
-        setRole(user.role);
-
-        setMessage("");
-        setError("");
-
-        window.scrollTo({
-            top: 0,
-            behavior: "smooth"
-        });
+      setMessage("User deleted successfully.");
+      await loadUsers();
+    } catch (error) {
+      setMessage(error.message);
     }
+  }
 
-    // DELETE USER
-    async function deleteUser(id) {
+  function cancelEdit() {
+    setEditingId(null);
+    setForm({ name: "", email: "", role: "User" });
+    setMessage("");
+  }
 
-        const confirmed = window.confirm(
-            "Are you sure you want to delete this user?"
-        );
+  return (
+    <div className="app">
+      <header className="header">
+        <div>
+          <h1>AWS User Management Dashboard</h1>
+          <p>Manage your users in one place</p>
+        </div>
+      </header>
 
-        if (!confirmed) {
-            return;
-        }
+      <main className="container">
+        <section className="card">
+          <h2>{editingId ? "Edit User" : "Add New User"}</h2>
 
-        try {
+          <form onSubmit={handleSubmit}>
+            <label htmlFor="name">Full Name</label>
+            <input
+              id="name"
+              name="name"
+              type="text"
+              placeholder="Enter user name"
+              value={form.name}
+              onChange={handleChange}
+              required
+            />
 
-            setError("");
-            setMessage("");
+            <label htmlFor="email">Email Address</label>
+            <input
+              id="email"
+              name="email"
+              type="email"
+              placeholder="Enter email address"
+              value={form.email}
+              onChange={handleChange}
+              required
+            />
 
-            const response = await fetch(
-                `${API_URL}/users/${id}`,
-                {
-                    method: "DELETE"
-                }
-            );
+            <label htmlFor="role">User Role</label>
+            <select
+              id="role"
+              name="role"
+              value={form.role}
+              onChange={handleChange}
+            >
+              <option value="User">User</option>
+              <option value="Admin">Admin</option>
+              <option value="Developer">Developer</option>
+              <option value="Tester">Tester</option>
+            </select>
 
-            const result = await response.json();
+            <div className="actions">
+              <button type="submit" disabled={loading}>
+                {loading
+                  ? "Saving..."
+                  : editingId
+                    ? "Update User"
+                    : "Add User"}
+              </button>
 
-            if (!response.ok) {
+              {editingId && (
+                <button type="button" className="cancel" onClick={cancelEdit}>
+                  Cancel
+                </button>
+              )}
+            </div>
+          </form>
+        </section>
 
-                throw new Error(
-                    result.message || "Unable to delete user."
-                );
+        <section className="card">
+          <div className="table-heading">
+            <h2>Users List</h2>
+            <button type="button" onClick={loadUsers}>
+              Refresh
+            </button>
+          </div>
 
-            }
+          {message && <p className="message">{message}</p>}
 
-            setMessage("User deleted successfully.");
+          <div className="table-wrapper">
+            <table>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Role</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
 
-            await loadUsers();
-
-        } catch (err) {
-
-            setError(err.message);
-
-        }
-    }
-
-    // CANCEL EDIT
-    function cancelEdit() {
-
-        setEditingId(null);
-
-        setName("");
-        setEmail("");
-        setRole("User");
-
-        setMessage("");
-        setError("");
-    }
-
-    return (
-
-        <div className="app">
-
-            <header className="header">
-
-                <h1>AWS User Management</h1>
-
-                <p>
-                    React + API Gateway + Lambda + Amazon S3
-                </p>
-
-            </header>
-
-            <main className="container">
-
-                {/* USER FORM */}
-
-                <section className="card">
-
-                    <h2>
-                        {editingId
-                            ? "Update User"
-                            : "Add New User"}
-                    </h2>
-
-                    <form onSubmit={saveUser}>
-
-                        <label>Name</label>
-
-                        <input
-                            type="text"
-                            placeholder="Enter user name"
-                            value={name}
-                            onChange={(e) =>
-                                setName(e.target.value)
-                            }
-                        />
-
-                        <label>Email</label>
-
-                        <input
-                            type="email"
-                            placeholder="Enter email address"
-                            value={email}
-                            onChange={(e) =>
-                                setEmail(e.target.value)
-                            }
-                        />
-
-                        <label>Role</label>
-
-                        <select
-                            value={role}
-                            onChange={(e) =>
-                                setRole(e.target.value)
-                            }
-                        >
-
-                            <option value="User">
-                                User
-                            </option>
-
-                            <option value="Admin">
-                                Admin
-                            </option>
-
-                        </select>
-
-                        <div className="form-buttons">
-
-                            <button
-                                type="submit"
-                                disabled={saving}
-                            >
-
-                                {saving
-                                    ? "Saving..."
-                                    : editingId
-                                    ? "Update User"
-                                    : "Add User"}
-
-                            </button>
-
-                            {editingId && (
-
-                                <button
-                                    type="button"
-                                    className="cancel"
-                                    onClick={cancelEdit}
-                                >
-                                    Cancel
-                                </button>
-
-                            )}
-
-                        </div>
-
-                    </form>
-
-                    {message && (
-
-                        <div className="success-message">
-                            {message}
-                        </div>
-
-                    )}
-
-                    {error && (
-
-                        <div className="error-message">
-                            {error}
-                        </div>
-
-                    )}
-
-                </section>
-
-                {/* USER TABLE */}
-
-                <section className="card">
-
-                    <div className="table-header">
-
-                        <h2>Registered Users</h2>
-
+              <tbody>
+                {users.length === 0 ? (
+                  <tr>
+                    <td colSpan="4">No users available yet.</td>
+                  </tr>
+                ) : (
+                  users.map((user) => (
+                    <tr key={user.id}>
+                      <td>{user.name}</td>
+                      <td>{user.email}</td>
+                      <td>{user.role}</td>
+                      <td>
                         <button
-                            type="button"
-                            onClick={loadUsers}
+                          type="button"
+                          className="edit"
+                          onClick={() => editUser(user)}
                         >
-                            Refresh
+                          Edit
                         </button>
 
-                    </div>
-
-                    {loading ? (
-
-                        <p>Loading users...</p>
-
-                    ) : users.length === 0 ? (
-
-                        <p>No users available.</p>
-
-                    ) : (
-
-                        <div className="table-wrapper">
-
-                            <table>
-
-                                <thead>
-
-                                    <tr>
-                                        <th>Name</th>
-                                        <th>Email</th>
-                                        <th>Role</th>
-                                        <th>Actions</th>
-                                    </tr>
-
-                                </thead>
-
-                                <tbody>
-
-                                    {users.map((user) => (
-
-                                        <tr key={user.id}>
-
-                                            <td>{user.name}</td>
-
-                                            <td>{user.email}</td>
-
-                                            <td>{user.role}</td>
-
-                                            <td>
-
-                                                <button
-                                                    type="button"
-                                                    className="edit"
-                                                    onClick={() =>
-                                                        editUser(user)
-                                                    }
-                                                >
-                                                    Edit
-                                                </button>
-
-                                                <button
-                                                    type="button"
-                                                    className="delete"
-                                                    onClick={() =>
-                                                        deleteUser(user.id)
-                                                    }
-                                                >
-                                                    Delete
-                                                </button>
-
-                                            </td>
-
-                                        </tr>
-
-                                    ))}
-
-                                </tbody>
-
-                            </table>
-
-                        </div>
-
-                    )}
-
-                </section>
-
-            </main>
-
-            <footer>
-                <p>
-                    Powered by AWS Serverless Architecture
-                </p>
-            </footer>
-
-        </div>
-
-    );
+                        <button
+                          type="button"
+                          className="delete"
+                          onClick={() => deleteUser(user.id)}
+                        >
+                          Delete
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
 }
 
 export default App;
